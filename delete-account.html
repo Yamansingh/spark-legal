@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Delete Spark Account</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<a class="logo" href="index.html">spark</a>
+<h1>Delete your Spark account</h1>
+
+<p><b>In the app:</b> open Spark, go to <b>Profile</b>, scroll down and tap <b>Delete account</b>.</p>
+<p><b>No longer have the app?</b> Sign in below to delete your account here.</p>
+
+<div class="card">
+  <form id="form">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required minlength="6">
+    <button id="go" type="submit">Permanently delete my account</button>
+  </form>
+  <p id="status" role="status"></p>
+</div>
+
+<h2>What gets deleted</h2>
+<p>Straight away: your account, profile, photo, likes, matches, messages and blocks. This can't be undone.</p>
+<p>Reports you made, or that were made about you, are kept for up to 12 months for safety, then deleted.</p>
+<p class="muted">Forgot your password? Use "Forgot password?" on the app's sign-in screen, or email
+<a href="mailto:raghubuilds.hq@gmail.com">raghubuilds.hq@gmail.com</a> from your account's email address and we'll delete it within 7 days.</p>
+
+<footer><a href="index.html">Home</a><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms of use</a></footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+  // The URL and anon key are public by design (they also ship inside the app);
+  // database access rules decide what a signed-in user may do.
+  const SUPABASE_URL = "https://lxjysrrqyyaputqtrbul.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4anlzcnJxeXlhcHV0cXRyYnVsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NjM5MTgsImV4cCI6MjExMTQzOTkxOH0.h7ohvgew5xhxF73EmBxDAdcGOamLw8JUP3EcVbEIjLA";
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+  const status = document.getElementById("status");
+  const button = document.getElementById("go");
+  const say = (text, cls) => { status.textContent = text; status.className = cls || ""; };
+
+  document.getElementById("form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!confirm("Delete your Spark account and everything in it? This can't be undone.")) return;
+    button.disabled = true;
+    say("Deleting…");
+    try {
+      const { data, error } = await db.auth.signInWithPassword({
+        email: document.getElementById("email").value.trim(),
+        password: document.getElementById("password").value,
+      });
+      if (error) throw new Error(error.message.includes("Invalid login") ? "Wrong email or password." : error.message);
+      const id = data.user.id;
+      const photos = db.storage.from("photos");
+      const { data: files } = await photos.list(id);
+      if (files && files.length) await photos.remove(files.map((f) => `${id}/${f.name}`));
+      const { error: rpcError } = await db.rpc("delete_account");
+      if (rpcError) throw new Error(rpcError.message);
+      await db.auth.signOut({ scope: "local" });
+      document.getElementById("form").remove();
+      say("Your account and all its data have been deleted.", "ok");
+    } catch (e) {
+      say(e.message || "Something went wrong. Please try again.", "err");
+      button.disabled = false;
+    }
+  });
+</script>
+</body></html>
